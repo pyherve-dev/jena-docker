@@ -36,13 +36,11 @@ if [ -d "/fuseki-extra" ] && [ ! -d "$FUSEKI_BASE/extra" ] ; then
   ln -s "/fuseki-extra" "$FUSEKI_BASE/extra" 
 fi
 
-# $ADMIN_PASSWORD only modifies if ${ADMIN_PASSWORD}
-# is in shiro.ini
 if [ -n "$ADMIN_PASSWORD" ] ; then
   export ADMIN_PASSWORD
-  envsubst '${ADMIN_PASSWORD}' < "$FUSEKI_BASE/shiro.ini" > "$FUSEKI_BASE/shiro.ini.$$" && \
+  awk '/^admin=/{print "admin=" ENVIRON["ADMIN_PASSWORD"]; next} {print}' \
+    "$FUSEKI_BASE/shiro.ini" > "$FUSEKI_BASE/shiro.ini.$$" && \
     mv "$FUSEKI_BASE/shiro.ini.$$" "$FUSEKI_BASE/shiro.ini"
-  export ADMIN_PASSWORD
 fi
 
 # fork 
