@@ -32,6 +32,11 @@ if [ ! -f "$FUSEKI_BASE/shiro.ini" ] ; then
   echo "###################################"
 fi
 
+mkdir -p "$FUSEKI_BASE/configuration"
+if [ -f "$FUSEKI_HOME/ds.ttl" ] ; then
+  cp "$FUSEKI_HOME/ds.ttl" "$FUSEKI_BASE/configuration/ds.ttl"
+fi
+
 if [ -d "/fuseki-extra" ] && [ ! -d "$FUSEKI_BASE/extra" ] ; then
   ln -s "/fuseki-extra" "$FUSEKI_BASE/extra" 
 fi
@@ -69,6 +74,21 @@ do
          -H 'Content-Type: application/x-www-form-urlencoded; charset=UTF-8'\
          --data "dbName=${dataset}&dbType=${TDB_VERSION}"
 done
+if [ "${GEO_INDEX_ON_STARTUP:-true}" = "true" ] && [ ! -e "$FUSEKI_BASE/databases/ds/spatial.index" ]; then
+  geometry_count=$(curl -sS \
+    -H 'Accept: application/sparql-results+json' \
+    --data-urlencode 'query=SELECT (COUNT(*) AS ?n) WHERE { ?s <http://www.opengis.net/ont/geosparql#asWKT> ?wkt }' \
+    'http://localhost:3030/ds/sparql' \
+    | sed -n 's/.*"value" : "\([0-9][0-9]*\)".*/\1/p' | head -1)
+  if [ -n "$geometry_count" ] && [ "$geometry_count" -gt 0 ]; then
+    echo "Building missing GeoSPARQL spatial index for $geometry_count geometries..."
+    if ! curl -sS --fail -u "admin:${ADMIN_PASSWORD}" -X POST \
+      'http://localhost:3030/ds/spatial-indexer?command=index' >/dev/null; then
+      echo "GeoSPARQL spatial index request failed; it can be retried from the admin page." >&2
+    fi
+  fi
+fi
+
 echo "Fuseki is available :-)"
 unset ADMIN_PASSWORD # Don't keep it in memory
 
